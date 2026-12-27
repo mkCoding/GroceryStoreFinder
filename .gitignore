@@ -1,0 +1,31 @@
+# Gradle and build output
+.gradle/
+build/
+.kotlin/
+.externalNativeBuild/
+.cxx/
+/captures/
+
+# Local machine config and secrets (holds API_KEY)
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+
+# Packaged apps
+*.apk
+*.aab
+
+# Logs and profiling
+*.log
+*.hprof
+
+# OS files
+.DS_Store
+Thumbs.db
