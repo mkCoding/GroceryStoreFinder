@@ -32,6 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
@@ -68,6 +70,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -374,11 +377,7 @@ private fun StoreCard(storeItem: Store) {
                     color = colorScheme.outline.copy(alpha = 0.35f)
                 )
                 if (!storeItem.phone.isNullOrBlank()) {
-                    Text(
-                        text = "Phone: ${storeItem.phone}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurface
-                    )
+                    PhoneNumberSection(phone = storeItem.phone, colorScheme = colorScheme)
                 }
                 if (!storeItem.openingHours.isNullOrBlank()) {
                     // follow the phone's 12-hour or 24-hour setting
@@ -386,36 +385,77 @@ private fun StoreCard(storeItem: Store) {
                         raw = storeItem.openingHours,
                         use24Hour = DateFormat.is24HourFormat(LocalContext.current)
                     )
-                    Text(
-                        text = "Hours (local time):\n$hours",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurface
-                    )
-                }
+
+
+                    HoursSection(hours = hours, colorScheme = colorScheme)
+
+
+
+                    }
                 if (!storeItem.website.isNullOrBlank()) {
-                    val url = websiteUrl(storeItem.website)
-                    Text(
-                        text = buildAnnotatedString {
-                            append("Website: ")
-                            if (url == null) {
-                                append(storeItem.website)
-                            } else {
-                                // opens in the user's browser when tapped
-                                val linkStyle = SpanStyle(
-                                    color = colorScheme.primary,
-                                    textDecoration = TextDecoration.Underline
-                                )
-                                withLink(LinkAnnotation.Url(url, TextLinkStyles(linkStyle))) {
-                                    append(storeItem.website)
-                                }
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.onSurface
-                    )
+                    WebsiteSection(website = storeItem.website, colorScheme = colorScheme)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun WebsiteSection(website: String, colorScheme: ColorScheme) {
+    val url = websiteUrl(website)
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Website: ") }
+            if (url == null) {
+                append(website)
+            } else {
+                // opens in the user's browser when tapped
+                val linkStyle = SpanStyle(
+                    color = colorScheme.primary,
+                    textDecoration = TextDecoration.Underline
+                )
+                withLink(LinkAnnotation.Url(url, TextLinkStyles(linkStyle))) {
+                    append(website)
+                }
+            }
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = colorScheme.onSurface
+    )
+}
+
+@Composable
+fun HoursSection(hours:String, colorScheme: ColorScheme){
+    Text(
+        fontWeight = FontWeight.Bold,
+        text = "Hours (local time):",
+        style = MaterialTheme.typography.bodySmall,
+        color = colorScheme.onSurface
+    )
+
+    Text(
+        text = hours,
+        style = MaterialTheme.typography.bodySmall,
+        color = colorScheme.onSurface
+    )
+}
+
+@Composable
+fun PhoneNumberSection(phone: String, colorScheme: ColorScheme) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            modifier = Modifier,
+            fontWeight = FontWeight.Bold,
+            text = "Phone:",
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurface
+        )
+        // Phone Number data
+        Text(
+            text = phone,
+            style = MaterialTheme.typography.bodySmall,
+            color = colorScheme.onSurface
+        )
     }
 }
 

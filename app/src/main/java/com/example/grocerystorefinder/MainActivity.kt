@@ -2,6 +2,7 @@ package com.example.grocerystorefinder
 
 import android.Manifest
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -30,8 +31,15 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+
+        // only when the app is opened, not when scren rotes
+        if(savedInstanceState == null){
+            val splashEnd = SystemClock.uptimeMillis() + 1000
+            splashScreen.setKeepOnScreenCondition { SystemClock.uptimeMillis()< splashEnd }
+        }
+
         enableEdgeToEdge()
         setContent {
             GroceryStoreFinderTheme {
