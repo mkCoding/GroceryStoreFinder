@@ -9,4 +9,5 @@ object ApiConstants{
     const val BASE_URL = "https://api.geoapify.com/"
     const val PLACES_ENDPOINT = "v2/places"
     const val GEOCODE_SEARCH_ENDPOINT = "v1/geocode/search"
+    const val GEOCODE_REVERSE_ENDPOINT = "v1/geocode/reverse"
 }

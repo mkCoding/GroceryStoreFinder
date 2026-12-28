@@ -11,8 +11,9 @@ interface StoreRepository{
 
     fun searchStores(stateCode:String, query: String): Flow<List<Store>>
 
-    // fetches fresh results from the API and saves them to cache
-    suspend fun refreshStores(stateCode:String, query:String):Result<Unit>
+    // fetches one page of fresh results from the API, starting at offset, and saves them to cache.
+    // Returns the offset of the next page, or null when there are no more
+    suspend fun refreshStores(stateCode:String, query:String, offset:Int = 0):Result<Int?>
     suspend fun getStore(id:String):Store?
 
 

@@ -1,8 +1,12 @@
 package com.example.grocerystorefinder.di
 
+import com.example.grocerystorefinder.data.local.SelectedStateRepositoryImpl
+import com.example.grocerystorefinder.data.remote.DeviceCurrentStateProvider
 import com.example.grocerystorefinder.data.remote.GeoapifyStateFilterProvider
 import com.example.grocerystorefinder.data.remote.StateFilterProvider
 import com.example.grocerystorefinder.data.repository.StoreRepositoryImpl
+import com.example.grocerystorefinder.domain.repository.CurrentStateProvider
+import com.example.grocerystorefinder.domain.repository.SelectedStateRepository
 import com.example.grocerystorefinder.domain.repository.StoreRepository
 import dagger.Binds
 import dagger.Module
@@ -25,4 +29,16 @@ abstract class RepositoryModule {
     abstract fun bindStateFilterProvider(
         impl: GeoapifyStateFilterProvider
     ): StateFilterProvider
+
+    @Binds
+    @Singleton
+    abstract fun bindSelectedStateRepository(
+        impl: SelectedStateRepositoryImpl
+    ): SelectedStateRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCurrentStateProvider(
+        impl: DeviceCurrentStateProvider
+    ): CurrentStateProvider
 }

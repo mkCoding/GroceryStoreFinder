@@ -1,29 +1,33 @@
 package com.example.grocerystorefinder.presentation.search
 
+import android.graphics.fonts.FontStyle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,22 +38,35 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.grocerystorefinder.R
 import com.example.grocerystorefinder.domain.model.Store
 import com.example.grocerystorefinder.domain.model.UsStates
 import com.example.grocerystorefinder.ui.theme.GroceryStoreFinderTheme
+import kotlinx.coroutines.flow.first
+
+// how many stores from the end of the list to start loading the next page
+private const val LOAD_MORE_THRESHOLD = 10
 
 @Composable
 fun GrocerySearchScreen(
@@ -57,6 +74,7 @@ fun GrocerySearchScreen(
     onQueryChange: (String) -> Unit,
     onStateSelected: (String) -> Unit,
     onErrorShown: () -> Unit,
+    onLoadMore: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val snackbarHostState = remember { SnackbarHostState() }
@@ -78,7 +96,7 @@ fun GrocerySearchScreen(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.Start
         ) {
-            TitleAndDivider()
+            SearchHeader()
 
             Column(
                 modifier = Modifier
@@ -121,11 +139,11 @@ fun GrocerySearchScreen(
                             focusedContainerColor = colorScheme.surface,
                             unfocusedContainerColor = colorScheme.surface
                         ),
-                        label = { Text(text = "Enter Grocery Store Name") },
+                        label = { Text(text = "Enter Grocery Store Name", fontStyle = androidx.compose.ui.text.font.FontStyle.Italic) },
                         placeholder = { Text(text = "Type here...") }
                     )
 
-                    if (state.isRefreshing) {
+                    if (state.isRefreshing || state.isLocating) {
                         LinearProgressIndicator(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -135,14 +153,53 @@ fun GrocerySearchScreen(
                         )
                     }
 
+                    if (state.noResults) {
+                        Text(
+                            text = "No results found",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 32.dp)
+                        )
+                    }
+
                     val list = state.stores
+                    // a new search starts back at the top of the list
+                    val listState = rememberSaveable(
+                        state.stateCode, state.query, saver = LazyListState.Saver
+                    ) { LazyListState() }
+                    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+
+                    // ask for the next page when the end of the list is close
+                    LaunchedEffect(listState, state.nextOffset, list.size) {
+                        if (state.nextOffset == null) return@LaunchedEffect
+                        snapshotFlow {
+                            val info = listState.layoutInfo
+                            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+                            // the first check skips a layout that doesn't have the newest stores yet
+                            info.totalItemsCount >= list.size &&
+                                lastVisible >= info.totalItemsCount - LOAD_MORE_THRESHOLD
+                        }.collect { nearEnd -> if (nearEnd) currentOnLoadMore() }
+                    }
+
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(list) { storeItem ->
                             StoreCard(storeItem = storeItem)
+                        }
+                        if (state.isLoadingMore) {
+                            item {
+                                LinearProgressIndicator(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    color = colorScheme.primary,
+                                    trackColor = colorScheme.surfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -231,16 +288,31 @@ private fun StoreCard(storeItem: Store) {
                 }
                 if (!storeItem.openingHours.isNullOrBlank()) {
                     Text(
-                        text = "Hours: ${storeItem.openingHours}",
+                        text = "Hours (local time):\n${formatOpeningHours(storeItem.openingHours)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurface
                     )
                 }
                 if (!storeItem.website.isNullOrBlank()) {
+                    val url = websiteUrl(storeItem.website)
                     Text(
-                        text = "Website: ${storeItem.website}",
+                        text = buildAnnotatedString {
+                            append("Website: ")
+                            if (url == null) {
+                                append(storeItem.website)
+                            } else {
+                                // opens in the user's browser when tapped
+                                val linkStyle = SpanStyle(
+                                    color = colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline
+                                )
+                                withLink(LinkAnnotation.Url(url, TextLinkStyles(linkStyle))) {
+                                    append(storeItem.website)
+                                }
+                            }
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = colorScheme.primary
+                        color = colorScheme.onSurface
                     )
                 }
             }
@@ -249,37 +321,46 @@ private fun StoreCard(storeItem: Store) {
 }
 
 @Composable
-fun TitleAndDivider() {
+private fun SearchHeader() {
     val colorScheme = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) {
-                    append("Grocery Store ")
-                }
-                withStyle(
-                    SpanStyle(fontWeight = FontWeight.Light, color = colorScheme.primary)
-                ) {
-                    append("Finder")
-                }
-            },
-            style = MaterialTheme.typography.headlineMedium,
-            letterSpacing = (-0.5).sp,
-            color = colorScheme.onBackground,
-            modifier = Modifier.semantics { heading() }
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Short accent bar in place of a full-width divider
         Box(
             modifier = Modifier
-                .width(48.dp)
-                .height(4.dp)
-                .background(color = colorScheme.primary, shape = CircleShape)
-        )
+                .size(56.dp)
+                .background(color = colorScheme.primary, shape = RoundedCornerShape(18.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_shopping_cart),
+                contentDescription = null,
+                tint = colorScheme.onPrimary,
+                modifier = Modifier.size(28.dp)
+            )
+        }
+
+        // Merged so screen readers announce "Grocery Store Finder" as one heading
+        Column(
+            modifier = Modifier.semantics(mergeDescendants = true) { heading() }
+        ) {
+            Text(
+                text = "Grocery Store",
+                style = MaterialTheme.typography.titleMedium,
+                color = colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Finder",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-1).sp,
+                color = colorScheme.onBackground
+            )
+        }
     }
 }
 
@@ -290,7 +371,21 @@ fun ScrollableStateButtonList(
     onButtonClick: (String) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val rowState = rememberLazyListState()
+
+    // bring the selected state into view when it was selected automatically
+    LaunchedEffect(selectedState) {
+        val index = label.indexOf(selectedState)
+        if (index < 0) return@LaunchedEffect
+        val layout = snapshotFlow { rowState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
+        val isFullyVisible = layout.visibleItemsInfo.any {
+            it.index == index && it.offset >= 0 && it.offset + it.size <= layout.viewportEndOffset
+        }
+        if (!isFullyVisible) rowState.scrollToItem(index)
+    }
+
     LazyRow(
+        state = rowState,
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -364,7 +459,8 @@ private fun GrocerySearchScreenPreview() {
             ),
             onQueryChange = {},
             onStateSelected = {},
-            onErrorShown = {}
+            onErrorShown = {},
+            onLoadMore = {}
         )
     }
 }

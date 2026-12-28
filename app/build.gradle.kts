@@ -59,6 +59,8 @@ room {
 }
 
 dependencies {
+    // Splash
+    implementation(libs.androidx.core.splashscreen)
 
     // Hilt
     ksp(libs.hilt.android.compiler)

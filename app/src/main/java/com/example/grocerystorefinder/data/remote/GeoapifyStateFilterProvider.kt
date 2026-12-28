@@ -18,6 +18,9 @@ class GeoapifyStateFilterProvider @Inject constructor(
         val code = stateCode.trim().uppercase()
         require(code.isNotEmpty()) { "State code must not be blank" }
 
+        // Geoapify's place filter returns nothing for Alaska, so search a rectangle instead
+        if (code == "AK") return ALASKA_FILTER
+
         return mutex.withLock {
             cache[code]?.let { return@withLock it }
 
@@ -32,5 +35,10 @@ class GeoapifyStateFilterProvider @Inject constructor(
 
             "place:$placeId".also { cache[code] = it }
         }
+    }
+
+    private companion object {
+        // west,south,east,north. Stops at the 180 degree line, so the far western Aleutians are left out
+        const val ALASKA_FILTER = "rect:-179.9,51,-129.9,71.5"
     }
 }

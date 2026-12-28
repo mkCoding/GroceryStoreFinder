@@ -23,15 +23,19 @@ class StoreRepositoryImpl @Inject constructor(
         dao.searchByNameInState(stateCode.uppercase(), query.trim())
             .map { entities -> entities.map { it.toDomain() } }
 
-    override suspend fun refreshStores(stateCode: String, query: String): Result<Unit> =
+    override suspend fun refreshStores(stateCode: String, query: String, offset: Int): Result<Int?> =
         try {
             val code = stateCode.uppercase()
             val response = api.searchPlaces(
                 name = query.trim().ifBlank { null },
-                filter = stateFilterProvider.filterFor(code)
+                filter = stateFilterProvider.filterFor(code),
+                limit = PAGE_SIZE,
+                offset = offset
             )
             dao.insertAll(response.toEntities(requestedStateCode = code))
-            Result.success(Unit)
+            // a full page means there may be more after it
+            val isFullPage = response.features.orEmpty().size >= PAGE_SIZE
+            Result.success(if (isFullPage) offset + PAGE_SIZE else null)
         } catch (e: CancellationException) {
             throw e   // never swallow coroutine cancellation
         } catch (e: Exception) {
@@ -40,4 +44,8 @@ class StoreRepositoryImpl @Inject constructor(
 
     override suspend fun getStore(id: String): Store? =
         dao.getById(id)?.toDomain()
+
+    private companion object {
+        const val PAGE_SIZE = 500   // most Geoapify allows per request
+    }
 }

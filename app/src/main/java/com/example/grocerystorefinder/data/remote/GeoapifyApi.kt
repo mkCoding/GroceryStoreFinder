@@ -19,7 +19,8 @@ interface GeoapifyApi {
         @Query("categories") categories: String = "commercial.supermarket",
         @Query("name") name: String? = null,
         @Query("filter") filter: String,   // "place:<id>"
-        @Query("limit") limit: Int = 50
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int = 0   // how many places to skip, for paging
     ): PlacesResponseModel
 
     @GET(ApiConstants.GEOCODE_SEARCH_ENDPOINT)
@@ -27,6 +28,15 @@ interface GeoapifyApi {
         @Query("state") state: String,
         @Query("type") type: String = "state",
         @Query("filter") filter: String = "countrycode:us",
+        @Query("limit") limit: Int = 1
+    ): PlacesResponseModel
+
+    // finds which state a location is in
+    @GET(ApiConstants.GEOCODE_REVERSE_ENDPOINT)
+    suspend fun reverseGeocode(
+        @Query("lat") latitude: Double,
+        @Query("lon") longitude: Double,
+        @Query("type") type: String = "state",
         @Query("limit") limit: Int = 1
     ): PlacesResponseModel
 
