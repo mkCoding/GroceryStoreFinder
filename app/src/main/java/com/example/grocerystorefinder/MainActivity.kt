@@ -53,9 +53,11 @@ class MainActivity : ComponentActivity() {
                 GrocerySearchScreen(
                     state = state,
                     onQueryChange = viewModel::onQueryChange,
+                    onCountrySelected = viewModel::onCountrySelected,
                     onStateSelected = viewModel::onStateSelected,
                     onErrorShown = viewModel::onErrorShown,
                     onLoadMore = viewModel::onLoadMore,
+                    onRetry = viewModel::onRetry,
                 )
             }
         }

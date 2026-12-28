@@ -2,11 +2,13 @@ package com.example.grocerystorefinder.data.mapper
 
 import com.example.grocerystorefinder.data.local.StoreEntity
 import com.example.grocerystorefinder.data.remote.dto.PlacesResponseModel
+import com.example.grocerystorefinder.domain.model.Country
 
 /*
 Convert API response to Room entities.
  */
 fun PlacesResponseModel.toEntities(
+    country:Country,
     requestedStateCode:String,
     now:Long = System.currentTimeMillis()
 ):List<StoreEntity> =
@@ -17,6 +19,10 @@ fun PlacesResponseModel.toEntities(
         val name = p.name?.takeIf { it.isNotBlank() }?: return@mapNotNull null
         val lat = p.lat?: return@mapNotNull null
         val lon = p.lon?: return@mapNotNull null
+        // Alaska's search area also covers part of Canada, so skip stores from other countries
+        if (p.countryCode != null && !p.countryCode.equals(country.code, ignoreCase = true)) {
+            return@mapNotNull null
+        }
 
         StoreEntity(
             id = id,
@@ -28,6 +34,7 @@ fun PlacesResponseModel.toEntities(
             city = p.city,
             state = p.state,
             zipCode = p.postcode,
+            countryCode = country.code,
             stateCode = (p.stateCode?:requestedStateCode).uppercase(),
             latitude = lat,
             longitude = lon,

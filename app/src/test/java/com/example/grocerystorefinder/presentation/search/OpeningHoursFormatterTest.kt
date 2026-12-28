@@ -50,6 +50,14 @@ class OpeningHoursFormatterTest {
     }
 
     @Test
+    fun twentyFourHourTime() {
+        assertEquals(
+            "Mon–Sat: 07:00 – 22:30\nSun: 08:00 – 00:00",
+            formatOpeningHours("Mo-Sa 07:00-22:30; Su 08:00-24:00", use24Hour = true)
+        )
+    }
+
+    @Test
     fun unreadableHoursAreLeftAlone() {
         listOf(
             "Mo-Su 07:00-22:00; easter off; Dec 25 off",

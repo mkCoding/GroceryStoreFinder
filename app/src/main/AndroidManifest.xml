@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- lets the app tell when it is offline; granted without asking the user -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- approximate location, used once to pick the user's state -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
 

@@ -5,6 +5,7 @@ import com.example.grocerystorefinder.data.mapper.toDomain
 import com.example.grocerystorefinder.data.mapper.toEntities
 import com.example.grocerystorefinder.data.remote.GeoapifyApi
 import com.example.grocerystorefinder.data.remote.StateFilterProvider
+import com.example.grocerystorefinder.domain.model.Country
 import com.example.grocerystorefinder.domain.model.Store
 import com.example.grocerystorefinder.domain.repository.StoreRepository
 import jakarta.inject.Inject
@@ -19,20 +20,29 @@ class StoreRepositoryImpl @Inject constructor(
     private val stateFilterProvider: StateFilterProvider
 ) : StoreRepository {
 
-    override fun searchStores(stateCode: String, query: String): Flow<List<Store>> =
-        dao.searchByNameInState(stateCode.uppercase(), query.trim())
+    override fun searchStores(
+        country: Country,
+        stateCode: String,
+        query: String
+    ): Flow<List<Store>> =
+        dao.searchByNameInState(country.code, stateCode.uppercase(), query.trim())
             .map { entities -> entities.map { it.toDomain() } }
 
-    override suspend fun refreshStores(stateCode: String, query: String, offset: Int): Result<Int?> =
+    override suspend fun refreshStores(
+        country: Country,
+        stateCode: String,
+        query: String,
+        offset: Int
+    ): Result<Int?> =
         try {
             val code = stateCode.uppercase()
             val response = api.searchPlaces(
                 name = query.trim().ifBlank { null },
-                filter = stateFilterProvider.filterFor(code),
+                filter = stateFilterProvider.filterFor(country, code),
                 limit = PAGE_SIZE,
                 offset = offset
             )
-            dao.insertAll(response.toEntities(requestedStateCode = code))
+            dao.insertAll(response.toEntities(country = country, requestedStateCode = code))
             // a full page means there may be more after it
             val isFullPage = response.features.orEmpty().size >= PAGE_SIZE
             Result.success(if (isFullPage) offset + PAGE_SIZE else null)

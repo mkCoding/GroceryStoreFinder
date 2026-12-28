@@ -10,7 +10,8 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import androidx.core.os.CancellationSignal
-import com.example.grocerystorefinder.domain.model.UsStates
+import com.example.grocerystorefinder.domain.model.Country
+import com.example.grocerystorefinder.domain.model.SelectedRegion
 import com.example.grocerystorefinder.domain.repository.CurrentStateProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -27,15 +28,14 @@ class DeviceCurrentStateProvider @Inject constructor(
     private val api: GeoapifyApi
 ) : CurrentStateProvider {
 
-    override suspend fun currentStateCode(): String? =
+    override suspend fun currentRegion(): SelectedRegion? =
         try {
             findLocation()?.let { location ->
-                api.reverseGeocode(location.latitude, location.longitude)
+                val place = api.reverseGeocode(location.latitude, location.longitude)
                     .features?.firstOrNull()?.properties
-                    // other countries reuse these codes, such as WA for Western Australia
-                    ?.takeIf { it.countryCode.equals("us", ignoreCase = true) }
-                    ?.stateCode?.uppercase()
-                    ?.takeIf { it in UsStates.namesByCode }
+                val country = Country.fromCode(place?.countryCode)
+                country?.findRegionCode(place?.stateCode, place?.state)
+                    ?.let { SelectedRegion(country, it) }
             }
         } catch (e: CancellationException) {
             throw e

@@ -1,8 +1,14 @@
 package com.example.grocerystorefinder.domain.repository
 
-/** Remembers the last state the user looked at, between app launches. */
+import com.example.grocerystorefinder.domain.model.Country
+
+/** Remembers the last country, and the last state in each country, between app launches. */
 interface SelectedStateRepository {
-    // null when no state has been selected yet
-    fun getLastState(): String?
-    fun saveLastState(stateCode: String)
+    // null when no country has been selected yet
+    fun getLastCountry(): Country?
+    fun saveLastCountry(country: Country)
+
+    // null when no state has been selected in this country yet
+    fun getLastState(country: Country): String?
+    fun saveLastState(country: Country, stateCode: String)
 }

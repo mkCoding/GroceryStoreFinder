@@ -10,12 +10,12 @@ interface StoreDao {
 
     @Query("""
         SELECT * FROM stores
-        Where state_code = :stateCode AND name LIKE '%' ||
+        Where country_code = :countryCode AND state_code = :stateCode AND name LIKE '%' ||
         :query || '%'
         ORDER By name
     """)
 
-    fun searchByNameInState(stateCode:String, query:String): Flow<List<StoreEntity>>
+    fun searchByNameInState(countryCode:String, stateCode:String, query:String): Flow<List<StoreEntity>>
 
     @Query("SELECT * FROM stores WHERE ID = :id")
     suspend fun getById(id:String): StoreEntity?

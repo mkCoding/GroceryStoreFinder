@@ -27,16 +27,23 @@ interface GeoapifyApi {
     suspend fun geocodeState(
         @Query("state") state: String,
         @Query("type") type: String = "state",
-        @Query("filter") filter: String = "countrycode:us",
+        @Query("filter") filter: String,   // "countrycode:<code>"
         @Query("limit") limit: Int = 1
     ): PlacesResponseModel
 
-    // finds which state a location is in
+    @GET(ApiConstants.GEOCODE_SEARCH_ENDPOINT)
+    suspend fun geocodeCity(
+        @Query("text") city: String,
+        @Query("type") type: String = "city",
+        @Query("filter") filter: String,   // "countrycode:<code>"
+        @Query("limit") limit: Int = 1
+    ): PlacesResponseModel
+
+    // finds which country and state a location is in
     @GET(ApiConstants.GEOCODE_REVERSE_ENDPOINT)
     suspend fun reverseGeocode(
         @Query("lat") latitude: Double,
         @Query("lon") longitude: Double,
-        @Query("type") type: String = "state",
         @Query("limit") limit: Int = 1
     ): PlacesResponseModel
 

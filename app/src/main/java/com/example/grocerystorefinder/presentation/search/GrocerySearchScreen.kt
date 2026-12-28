@@ -1,6 +1,12 @@
 package com.example.grocerystorefinder.presentation.search
 
 import android.graphics.fonts.FontStyle
+import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,14 +45,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -54,14 +65,15 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.grocerystorefinder.R
+import com.example.grocerystorefinder.domain.model.Country
 import com.example.grocerystorefinder.domain.model.Store
-import com.example.grocerystorefinder.domain.model.UsStates
 import com.example.grocerystorefinder.ui.theme.GroceryStoreFinderTheme
 import kotlinx.coroutines.flow.first
 
@@ -72,9 +84,11 @@ private const val LOAD_MORE_THRESHOLD = 10
 fun GrocerySearchScreen(
     state: SearchUIState,
     onQueryChange: (String) -> Unit,
+    onCountrySelected: (Country) -> Unit,
     onStateSelected: (String) -> Unit,
     onErrorShown: () -> Unit,
     onLoadMore: () -> Unit,
+    onRetry: () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val snackbarHostState = remember { SnackbarHostState() }
@@ -103,16 +117,32 @@ fun GrocerySearchScreen(
                     .weight(1f)
                     .padding(top = 16.dp)
             ) {
+                val country = state.country
                 Text(
-                    text = "Select a state:",
+                    text = "Select a country:",
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start =16.dp)
-                    )
-                ScrollableStateButtonList(
-                    label = UsStates.codes,
-                    selectedState = state.stateCode,
-                    onButtonClick = onStateSelected
+                    modifier = Modifier.padding(start = 16.dp)
                 )
+                ScrollableButtonList(
+                    options = Country.entries,
+                    selectedOption = country,
+                    label = { it.displayName },
+                    onButtonClick = onCountrySelected
+                )
+                Text(
+                    text = "Select a ${country.regionWord}:",
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+                )
+                // each country's list keeps its own scroll position
+                key(country) {
+                    ScrollableButtonList(
+                        options = country.regionCodes,
+                        selectedOption = state.stateCode,
+                        label = country::regionLabel,
+                        onButtonClick = onStateSelected
+                    )
+                }
 
                 Column(
                     modifier = Modifier.weight(1f),
@@ -153,19 +183,64 @@ fun GrocerySearchScreen(
                         )
                     }
 
-                    if (state.noResults) {
-                        Text(
-                            text = "No results found",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 32.dp)
-                        )
+                    // shown in place of the store cards when there are none to list
+                    val listMessage = listMessage(state)
+                    if (listMessage != null) {
+                        Column(
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .fillMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            // "Select a state" slides in from the left, again for each new country.
+                            // Other messages and Android Studio previews show right away
+                            val slidesIn = state.stateCode.isBlank() && !LocalInspectionMode.current
+                            key(country, listMessage) {
+                                val visibleState = remember {
+                                    MutableTransitionState(initialState = !slidesIn)
+                                        .apply { targetState = true }
+                                }
+                                AnimatedVisibility(
+                                    visibleState = visibleState,
+                                    enter = slideInHorizontally(
+                                        animationSpec = tween(durationMillis = 500),
+                                        initialOffsetX = { fullWidth -> -fullWidth }
+                                    ) + fadeIn(animationSpec = tween(durationMillis = 500))
+                                ) {
+                                    Text(
+                                        text = listMessage,
+                                        fontSize = 20.sp,
+                                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        // full width, so it starts from the edge of the screen
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                            if (state.loadFailed) {
+                                Button(
+                                    modifier = Modifier.padding(top = 16.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = onRetry
+                                ) {
+                                    Text(text = "Try again")
+                                }
+                            }
+                        }
+
+                    }
+
+                    if (state.isOffline && state.stores.isNotEmpty()) {
+                        OfflineBanner()
                     }
 
                     val list = state.stores
                     // a new search starts back at the top of the list
                     val listState = rememberSaveable(
-                        state.stateCode, state.query, saver = LazyListState.Saver
+                        state.country, state.stateCode, state.query, saver = LazyListState.Saver
                     ) { LazyListState() }
                     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
 
@@ -222,6 +297,24 @@ fun GrocerySearchScreen(
 }
 
 @Composable
+private fun OfflineBanner() {
+    val colorScheme = MaterialTheme.colorScheme
+    Text(
+        text = "You're offline. Showing saved stores",
+        style = MaterialTheme.typography.bodyMedium,
+        color = colorScheme.inverseOnSurface,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .fillMaxWidth()
+            .background(color = colorScheme.inverseSurface, shape = RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+            // screen readers announce it when it appears
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
+}
+
+@Composable
 private fun StoreCard(storeItem: Store) {
     val colorScheme = MaterialTheme.colorScheme
     Card(
@@ -254,6 +347,7 @@ private fun StoreCard(storeItem: Store) {
             }
             val cityState = listOfNotNull(storeItem.city, storeItem.state)
                 .filter { it.isNotBlank() }
+                .distinct()   // Mexico City is both the city and the state
                 .joinToString(", ")
             if (cityState.isNotEmpty()) {
                 Text(
@@ -287,8 +381,13 @@ private fun StoreCard(storeItem: Store) {
                     )
                 }
                 if (!storeItem.openingHours.isNullOrBlank()) {
+                    // follow the phone's 12-hour or 24-hour setting
+                    val hours = formatOpeningHours(
+                        raw = storeItem.openingHours,
+                        use24Hour = DateFormat.is24HourFormat(LocalContext.current)
+                    )
                     Text(
-                        text = "Hours (local time):\n${formatOpeningHours(storeItem.openingHours)}",
+                        text = "Hours (local time):\n$hours",
                         style = MaterialTheme.typography.bodySmall,
                         color = colorScheme.onSurface
                     )
@@ -365,17 +464,18 @@ private fun SearchHeader() {
 }
 
 @Composable
-fun ScrollableStateButtonList(
-    label: List<String>,
-    selectedState: String,
-    onButtonClick: (String) -> Unit
+fun <T> ScrollableButtonList(
+    options: List<T>,
+    selectedOption: T,
+    label: (T) -> String,
+    onButtonClick: (T) -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val rowState = rememberLazyListState()
 
-    // bring the selected state into view when it was selected automatically
-    LaunchedEffect(selectedState) {
-        val index = label.indexOf(selectedState)
+    // bring the selected option into view when it was selected automatically
+    LaunchedEffect(selectedOption) {
+        val index = options.indexOf(selectedOption)
         if (index < 0) return@LaunchedEffect
         val layout = snapshotFlow { rowState.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         val isFullyVisible = layout.visibleItemsInfo.any {
@@ -389,8 +489,8 @@ fun ScrollableStateButtonList(
         contentPadding = PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(label) { stateCode ->
-            val isSelected = stateCode == selectedState
+        items(options) { option ->
+            val isSelected = option == selectedOption
             Button(
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(
@@ -409,14 +509,46 @@ fun ScrollableStateButtonList(
                     )
                 },
                 modifier = Modifier.semantics { selected = isSelected },
-                onClick = { onButtonClick(stateCode) }
+                onClick = { onButtonClick(option) }
             ) {
                 Text(
-                    text = stateCode,
+                    text = label(option),
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                 )
             }
         }
+    }
+}
+
+@Preview(name = "No state selected", showBackground = true)
+@Composable
+private fun GrocerySearchScreenNoStatePreview() {
+    GroceryStoreFinderTheme(darkTheme = false) {
+        GrocerySearchScreen(
+            state = SearchUIState(country = Country.CANADA, stateCode = ""),
+            onQueryChange = {},
+            onCountrySelected = {},
+            onStateSelected = {},
+            onErrorShown = {},
+            onLoadMore = {},
+            onRetry = {}
+        )
+    }
+}
+
+@Preview(name = "Offline, nothing saved", showBackground = true)
+@Composable
+private fun GrocerySearchScreenOfflinePreview() {
+    GroceryStoreFinderTheme(darkTheme = false) {
+        GrocerySearchScreen(
+            state = SearchUIState(stateCode = "AL", isOffline = true, loadFailed = true),
+            onQueryChange = {},
+            onCountrySelected = {},
+            onStateSelected = {},
+            onErrorShown = {},
+            onLoadMore = {},
+            onRetry = {}
+        )
     }
 }
 
@@ -458,9 +590,11 @@ private fun GrocerySearchScreenPreview() {
                 )
             ),
             onQueryChange = {},
+            onCountrySelected = {},
             onStateSelected = {},
             onErrorShown = {},
-            onLoadMore = {}
+            onLoadMore = {},
+            onRetry = {}
         )
     }
 }

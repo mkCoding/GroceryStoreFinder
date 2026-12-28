@@ -23,7 +23,10 @@ object DatabaseModule {
             context,
             GroceryDatabase::class.java,
             GroceryDatabase.DATABASE_NAME
-        ).build()
+        )
+            // version 1 only held stores that can be downloaded again, so it's cleared, not converted
+            .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1)
+            .build()
 
     @Provides
     @Singleton

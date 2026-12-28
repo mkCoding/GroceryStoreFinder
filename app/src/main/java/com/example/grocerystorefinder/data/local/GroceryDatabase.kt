@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [StoreEntity::class],
-    version = 1,
+    version = 2,   // 2 added country_code
     exportSchema = true
 )
 

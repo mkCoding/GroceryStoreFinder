@@ -16,7 +16,7 @@ import androidx.room.PrimaryKey
     index allows searches to get faster which matters when
     the table grows
      */
-    indices = [Index(value = ["state_code", "name"])]
+    indices = [Index(value = ["country_code", "state_code", "name"])]
 )
 
 /*
@@ -32,6 +32,7 @@ data class StoreEntity (
     val street:String?,
     val city: String?,
     val state:String?,
+    @ColumnInfo(name = "country_code") val countryCode:String,
     @ColumnInfo(name = "state_code") val stateCode:String?,
     @ColumnInfo(name = "zip_code") val zipCode:String?,
 
